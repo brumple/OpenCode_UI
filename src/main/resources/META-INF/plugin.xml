@@ -74,6 +74,9 @@
                 icon="/icons/opencode.svg"
                 anchor="right"/>
 
+    <!-- Protocol handler for jetbrains://opencode/open?file=...&port=... URLs -->
+    <jbProtocolCommand implementation="ai.opencode.ide.jetbrains.OpenCodeProtocolCommand"/>
+
   </extensions>
 
   <projectListeners>

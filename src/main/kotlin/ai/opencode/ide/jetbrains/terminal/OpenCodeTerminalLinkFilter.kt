@@ -10,6 +10,8 @@ import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.wm.IdeFocusManager
+import com.intellij.openapi.wm.WindowManager
 
 import com.jediterm.terminal.model.hyperlinks.HyperlinkFilter
 import com.jediterm.terminal.model.hyperlinks.LinkInfo
@@ -68,8 +70,18 @@ class OpenCodeTerminalLinkFilter private constructor(
             OpenFileDescriptor(project, virtualFile)
         }
 
-        // Open editor immediately
+        // Open editor immediately, ensuring the correct project window is focused
         ApplicationManager.getApplication().invokeLater {
+            // Bring the correct project's frame to front so the file opens visibly
+            // in the right workspace (critical for multi-workspace setups)
+            val frame = WindowManager.getInstance().getFrame(project)
+            if (frame != null) {
+                frame.toFront()
+                IdeFocusManager.getInstance(project).requestFocusInProject(
+                    frame.mostRecentFocusOwner ?: frame, project
+                )
+            }
+
             val editor = FileEditorManager.getInstance(project).openTextEditor(descriptor, true)
             if (editor != null && startLine != null) {
                 val document = editor.document

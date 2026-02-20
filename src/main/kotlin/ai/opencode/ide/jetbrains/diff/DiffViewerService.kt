@@ -16,6 +16,8 @@ import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.wm.IdeFocusManager
+import com.intellij.openapi.wm.WindowManager
 import java.lang.ref.WeakReference
 
 /**
@@ -81,6 +83,18 @@ open class DiffViewerService(private val project: Project) : Disposable {
         })
 
         logger.info("[DiffViewer] Showing ${entries.size} files")
+
+        // Bring the correct project window to front before showing diff.
+        // Without this, macOS may leave the wrong IntelliJ window in the foreground
+        // when multiple windows have copies of the same repo (multi-workspace).
+        val frame = WindowManager.getInstance().getFrame(project)
+        if (frame != null) {
+            frame.toFront()
+            IdeFocusManager.getInstance(project).requestFocusInProject(
+                frame.mostRecentFocusOwner ?: frame, project
+            )
+        }
+
         DiffManager.getInstance().showDiff(project, chain, DiffDialogHints.DEFAULT)
 
         // Cleanup listener if not triggered

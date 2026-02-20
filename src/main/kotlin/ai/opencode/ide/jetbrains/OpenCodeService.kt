@@ -76,6 +76,7 @@ class OpenCodeService(private val project: Project) : Disposable {
     private var terminalVirtualFile: OpenCodeTerminalVirtualFile? = null
     private var terminalEditor: OpenCodeTerminalFileEditor? = null
     private var webVirtualFile: OpenCodeWebVirtualFile? = null
+    private var fileServer: OpenCodeFileServer? = null
 
     private val connectionListeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
     private var connectionManagerTask: ScheduledFuture<*>? = null
@@ -107,6 +108,12 @@ class OpenCodeService(private val project: Project) : Disposable {
     }
 
     // ==================== Public API ====================
+
+    /**
+     * Returns the port this service is connected to, or null if not connected.
+     * Used by OpenCodeProtocolCommand to route file-open requests to the correct project.
+     */
+    fun getConnectedPort(): Int? = if (isConnected.get()) port else null
 
     fun focusOrCreateTerminal(interactive: Boolean = false) {
         val uiOpen = hasTerminalUI()
@@ -452,7 +459,21 @@ class OpenCodeService(private val project: Project) : Disposable {
         sseListener?.disconnect(); apiClient?.let { sseListener = it.createEventListener(project.basePath!!, { handleEvent(it) }, { updateConnectionState(false) }, { updateConnectionState(true) }, { updateConnectionState(false) }).apply { connect() } }
     }
 
-    private fun updateConnectionState(connected: Boolean) { if (isConnected.getAndSet(connected) != connected) connectionListeners.forEach { it(connected) } }
+    private fun updateConnectionState(connected: Boolean) {
+        if (isConnected.getAndSet(connected) != connected) {
+            connectionListeners.forEach { it(connected) }
+            // Start/stop the file server for external terminal file-open support
+            if (connected) {
+                val p = port
+                if (p != null && fileServer == null) {
+                    fileServer = OpenCodeFileServer(project, p).also { it.start() }
+                }
+            } else {
+                fileServer?.stop()
+                fileServer = null
+            }
+        }
+    }
     private fun sendNotification(
         title: String,
         content: String,
@@ -485,6 +506,7 @@ class OpenCodeService(private val project: Project) : Disposable {
         turnMessageIds.clear(); turnPendingPayloads.clear(); turnSnapshots.clear(); turnIdleWaiting.clear(); turnBarrierTasks.values.forEach { it.cancel(false) }; turnBarrierTasks.clear()
         terminateProcess()
         terminalVirtualFile?.let { OpenCodeTerminalFileEditorProvider.disposeWidget(it, null) }
+        fileServer?.stop(); fileServer = null
         terminalVirtualFile = null; terminalEditor = null; webVirtualFile = null; port = null; hostname = "127.0.0.1"; apiClient = null
     }
 
