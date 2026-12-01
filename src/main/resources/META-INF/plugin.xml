@@ -77,9 +77,15 @@
     <!-- Protocol handler for jetbrains://opencode/open?file=...&port=... URLs -->
     <jbProtocolCommand implementation="ai.opencode.ide.jetbrains.OpenCodeProtocolCommand"/>
 
+    <!-- http://localhost:63342/opencode/open?project=...&file=...&line=... on the IDE's built-in server -->
+    <httpRequestHandler implementation="ai.opencode.ide.jetbrains.OpenCodeOpenFileHandler"/>
+
   </extensions>
 
   <projectListeners>
+    <!-- open links clicked inside JCEF previews (SVG viewer, Markdown preview) -->
+    <listener class="ai.opencode.ide.jetbrains.OpenLinkPreviewHook"
+              topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
     <listener class="ai.opencode.ide.jetbrains.terminal.OpenCodeTerminalEditorListener"
               topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
   </projectListeners>
